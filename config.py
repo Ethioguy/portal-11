@@ -282,6 +282,40 @@ TRAINING = {
         "6": {"run": "sim", "s": "SIM"},
         "0": {"run": "rest", "s": "MOB"},
     },
+    # Optional: a gym version of the same plan. When the user picks it in Setup, each
+    # movement on the left is shown as the one on the right, the race stations change,
+    # and run days get treadmill guidance. Delete this block and the choice disappears.
+    "gym": {
+        "label": "Gym",
+        "swaps": {
+            "Hanging knee raise": "Captain's chair knee raise",
+            "Hanging leg or knee raise": "Captain's chair leg raise",
+            "Band glute bridge": "DB hip thrust on a bench",
+            "Pull-ups (band-assisted if needed)": "Assisted pull-up machine",
+            "Band face pulls": "Cable face pulls",
+            "Band pull-aparts": "Cable reverse fly",
+            "Pallof press": "Cable Pallof press",
+            "Maxi Climber": "Cable straight-arm pulldown (SkiErg)",
+            "Walk-back band rows": "Heavy seated cable row (sled pull)",
+            "Farmers carry": "Heavy DB farmers carry",
+            "Dead hang": "Dead hang (pull-up bar)",
+        },
+        "stations": [
+            "Cable straight-arm pulldowns 2 min (SkiErg)",
+            "Sled push 4×25 m on turf, or heavy leg press ×20 (sled push)",
+            "Heavy seated cable rows ×20 (sled pull)",
+            "20 burpee broad jumps",
+            "Rower 1,000 m, or bike 2 min hard (row)",
+            "Heavy DB farmers carry 2 min",
+            "DB walking lunges 40 steps",
+            "50 DB thrusters or med-ball wall balls",
+        ],
+        "runs": {
+            "easy": "Easy run 2–3 mi · outdoors when you can, or treadmill at 1%",
+            "int": "Treadmill at 1% incline: 10 min easy jog, {intervals}, easy jog to finish",
+            "easyBike": "Easy run 2 mi outdoors, or bike 30 min at the gym",
+        },
+    },
     "stations": [
     "Maxi Climber 2 min (SkiErg)",
     "Band hip marches 4×25 m (sled push)",
