@@ -438,6 +438,9 @@ function parseKey(k){var a=k.split("-");return new Date(+a[0],+a[1]-1,+a[2]);}
 function addDays(k,n){var d=parseKey(k);d.setDate(d.getDate()+n);return keyOf(d);}
 function diffDays(a,b){return Math.round((parseKey(a)-parseKey(b))/86400000);}
 function weekNum(k){var d=diffDays(k,state.settings.start);return Math.floor(d/7)+1;}
+function raceKey(){var r=state.settings.race;return /^\d{4}-\d{2}-\d{2}$/.test(r||"")?r:"";}
+function weekLabel(k){var w=weekNum(k),r=raceKey();if(r&&k===r)return"Race day";if(w<1)return"Warm-up week";if(w>12)return r&&k<r?"Race prep":"Post-race";return"Week "+w+" \u00b7 "+phaseName(w);}
+function raceCountdown(k){var r=raceKey();if(!r)return"";var n=diffDays(r,k);if(n<0)return"";if(n===0)return"Race day";if(n<14)return n+" day"+(n===1?"":"s")+" to race";return Math.round(n/7)+" weeks to race";}
 function mondayOf(k){var d=parseKey(k);var w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return keyOf(d);}
 var DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 function pretty(k){var d=parseKey(k);return d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});}
@@ -542,7 +545,7 @@ function bkFile(){try{var name="portal11-backup-"+todayKey()+".json";
     bkMark();toast("Saved "+name);
   }catch(e){toast("Saving a file did not work here. Use Copy backup instead.");}
   render();}
-function bkBanner(){if(!bkDue())return"";
+function bkBanner(){if(!bkDue())return"";if(!Object.keys(state.days).some(function(k){return active(k);}))return"";
   return'<section class="card" style="border-left:4px solid var(--red2)"><h2 style="margin:0">Back up your log</h2>'
    +'<p class="small" style="margin:6px 0 2px">'+esc(bkMsg())+'</p>'
    +'<p class="small muted" style="margin:0 0 10px">'+esc(BK.notice)+'</p>'
@@ -672,10 +675,10 @@ function vToday(){
   var bkTop=bkBanner();
   var k=sel,pl=planFor(k),d=day(k),w=pl.w,isToday=k===todayKey();
   var tot=totals();
-  var wlabel=w<1?"Pre-start":(w>12?"Post-race":"Week "+w+" · "+phaseName(w));
-  var h=bkTop+'<div class="datebar"><button type="button" class="iconbtn" data-act="prev" aria-label="Previous day">‹</button><div style="text-align:center"><div class="small muted">'+(isToday?"TODAY":"&nbsp;")+'</div><b>'+esc(pretty(k))+'</b></div><button type="button" class="iconbtn" data-act="next" aria-label="Next day">›</button></div>';
+  var wlabel=weekLabel(k),rc=raceCountdown(k);
+  var h='<div class="datebar"><button type="button" class="iconbtn" data-act="prev" aria-label="Previous day">‹</button><div style="text-align:center"><div class="small muted">'+(isToday?"TODAY":"&nbsp;")+'</div><b>'+esc(pretty(k))+'</b></div><button type="button" class="iconbtn" data-act="next" aria-label="Next day">›</button></div>';
   if(isToday&&areasDone()>0&&vrDue())h+='<section class="card"><div class="row between" style="gap:10px"><div><b>'+esc(VREV.cad[vrState().cad].title)+' is due</b><div class="small muted">About '+VREV.cad[vrState().cad].minutes+' minutes in your living workbook.</div></div><button type="button" class="btn" style="flex:none" data-act="govr">Open</button></div></section>';
-  h+='<section class="card hero"><div class="row between"><span class="pill red">'+esc(wlabel)+'</span><span class="pill">~'+pl.sess.mins+' min</span></div><div class="big" style="margin-top:10px">'+esc(pl.sess.name)+'</div>';
+  h+='<section class="card hero"><div class="row between"><span class="pill red">'+esc(wlabel)+'</span><span class="pill">Workout ~'+pl.sess.mins+' min</span></div>'+(rc?'<div class="small" style="margin-top:8px"><b>'+esc(rc)+'</b></div>':"")+'<div class="big" style="margin-top:10px">'+esc(pl.sess.name)+'</div>';
   h+='<div class="stats"><div class="stat"><b>'+streak()+'</b><span>Day streak</span></div><div class="stat"><b>'+weekMiles(mondayOf(k)).toFixed(1)+'</b><span>Miles this wk</span></div><div class="stat"><b>'+tot.ses+'</b><span>Sessions</span></div></div></section>';
   if(hasStretch(pl))h+=stretchCard("wu",pl,d);
   // run
@@ -683,6 +686,7 @@ function vToday(){
   h+='<section class="card"><div class="row between"><h2>Morning</h2>'+(pl.run!=="sim"&&pl.run!=="rest"?'<div class="seg" role="group" aria-label="Activity type"><button type="button" data-act="mode" data-v="run" aria-pressed="'+(r.mode!=="bike")+'">Run</button><button type="button" data-act="mode" data-v="bike" aria-pressed="'+(r.mode==="bike")+'">Bike</button></div>':"")+'</div><p class="muted small" style="margin:6px 0 0">'+esc(pl.runTxt)+'</p>';
   if(pl.run!=="sim"){
     h+='<div class="fields"><label class="f">'+(r.mode==="bike"?"Miles (bike)":"Miles")+'<input type="number" inputmode="decimal" step="0.1" min="0" data-in="miles" value="'+esc(r.miles||"")+'"></label><label class="f">Minutes<input type="number" inputmode="decimal" step="1" min="0" data-in="min" value="'+esc(r.min||"")+'"></label><label class="f">Pace<input type="text" readonly value="'+(r.mode==="bike"?"—":paceStr(+r.miles,+r.min))+'" aria-label="Pace"></label></div>';
+    h+='<div class="fields"><label class="f">Avg HR<input type="number" inputmode="numeric" min="0" max="250" data-in="hr" value="'+esc(r.hr||"")+'"></label><label class="f">Max HR<input type="number" inputmode="numeric" min="0" max="250" data-in="hrmax" value="'+esc(r.hrmax||"")+'"></label><label class="f">Effort 1–10<input type="number" inputmode="numeric" min="1" max="10" data-in="rpe" value="'+esc(r.rpe||"")+'"></label></div>';
     h+='<button type="button" class="btn block '+(r.done?"done":"")+'" style="margin-top:10px" data-act="rundone">'+(r.done?"✓ Logged":"Log "+(r.mode==="bike"?"ride":"run"))+'</button>';
   }
   h+='</section>';
@@ -694,8 +698,11 @@ function vToday(){
   pl.items.forEach(function(it,i){var on=!!d.ex[i];h+='<div class="exw"><button type="button" class="ex" data-act="ex" data-i="'+i+'" aria-pressed="'+on+'"><span class="chk">'+(on?CHECK:"")+'</span><span class="exn">'+esc(it[0])+'</span><span class="exr">'+esc(it[1])+'</span></button>'+exVidBtn(it[0])+'</div>';});
   h+='</div><button type="button" class="btn block '+(workoutDone(k)?"done":"")+'" style="margin-top:10px" data-act="wd">'+(workoutDone(k)?"✓ Session complete":"Mark session complete")+'</button>';
   if(pl.key==="SIM"&&w!==4)h+='<label class="f" style="margin-top:10px">Total time (min)<input type="number" inputmode="decimal" min="0" data-in="simtime" value="'+esc(d.simtime||"")+'"></label>';
+  h+='<div class="fields"><label class="f">Avg HR<input type="number" inputmode="numeric" min="0" max="250" data-in="whr" value="'+esc(d.whr||"")+'"></label><label class="f">Max HR<input type="number" inputmode="numeric" min="0" max="250" data-in="whrmax" value="'+esc(d.whrmax||"")+'"></label><label class="f">Effort 1–10<input type="number" inputmode="numeric" min="1" max="10" data-in="wrpe" value="'+esc(d.wrpe||"")+'"></label></div>';
+  h+='<p class="note" style="margin-top:8px">Stop and cool down if you feel dizzy, get chills or goosebumps while hot, or have muscle pain that keeps getting worse. Dark, cola-coloured urine after training needs a doctor the same day.</p>';
   h+='</section>';
   if(hasStretch(pl))h+=stretchCard("cd",pl,d);
+  h+=bkTop;
   h+=fuelCard(k);
   // life
   h+='<section class="card"><div class="row between"><h2>Life check-in</h2><span class="pill">'+lifeCount(k)+'/11</span></div><p class="muted small" style="margin:6px 0 0">Tap each area you put time into today. Health &amp; Fitness ticks itself when you log a run or workout.</p>'+chipsHtml(k)+'<button type="button" class="btn ghost block" style="margin-top:10px" data-act="nav" data-v="life">Open all 11 categories</button></section>';
@@ -755,7 +762,7 @@ function vTimer(){
 
 function vWeek(){
   var mon=addDays(mondayOf(todayKey()),7*weekOffset),w=weekNum(mon);
-  var h='<div class="datebar"><button type="button" class="iconbtn" data-act="wprev" aria-label="Previous week">‹</button><div style="text-align:center"><b>'+(w>=1&&w<=12?"Week "+w+" · "+phaseName(w):"Week of "+esc(parseKey(mon).toLocaleDateString(undefined,{month:"short",day:"numeric"})))+'</b><div class="small muted">'+weekMiles(mon).toFixed(1)+' miles run</div></div><button type="button" class="iconbtn" data-act="wnext" aria-label="Next week">›</button></div>';
+  var h='<div class="datebar"><button type="button" class="iconbtn" data-act="wprev" aria-label="Previous week">‹</button><div style="text-align:center"><b>'+(w>=1&&w<=12?"Week "+w+" · "+phaseName(w):w===0?"Warm-up week":"Week of "+esc(parseKey(mon).toLocaleDateString(undefined,{month:"short",day:"numeric"})))+'</b><div class="small muted">'+weekMiles(mon).toFixed(1)+' miles run</div></div><button type="button" class="iconbtn" data-act="wnext" aria-label="Next week">›</button></div>';
   h+='<section class="card"><div class="week">';
   for(var i=0;i<7;i++){var k=addDays(mon,i),pl=planFor(k);h+='<button type="button" class="day'+(k===todayKey()?" today":"")+'" data-act="openday" data-v="'+k+'" aria-label="'+esc(pretty(k))+'"><b>'+DN[parseKey(k).getDay()]+'</b><span class="small muted">'+parseKey(k).getDate()+'</span><span class="dot'+(runDone(k)?" on":"")+'" title="Run"></span><span class="dot'+(workoutDone(k)?" on":"")+'" title="Workout"></span><span class="dot'+(habitsCount(k)===4?" g":"")+'" title="Habits"></span></button>';}
   h+='</div><p class="note">Dots: run · workout · all 4 habits. Tap a day to open it.</p></section>';
@@ -1132,6 +1139,8 @@ var HELP=[
  {id:"backup",tab:"setup",title:"Back up or restore",kw:"backup restore copy export import save",steps:["Setup → Copy backup to clipboard, then paste it somewhere private.","To restore, paste it into Restore from backup and tap Restore.","Backups contain personal data. Keep them private."]},
  {id:"privacy",tab:"setup",title:"Your privacy and deleting data",kw:"privacy private data delete erase secure safe tracking who can see",steps:["There are no accounts, servers, ads or trackers. Everything stays in this browser.","Lock your devices and avoid shared computers.","Setup → Delete all my data on this device, then tap again to confirm."]},
  {id:"hyrox",tab:"today",title:"What is a Hyrox race?",kw:"hyrox race stations format what is event",steps:["8 × 1 km runs, each followed by a station: SkiErg, sled push, sled pull, burpee broad jumps, row, farmers carry, sandbag lunges, wall balls.","At home you train each station with your bands, dumbbells, pull-up bar, Maxi Climber and bike."]},
+ {id:"restart",tab:"setup",title:"Restart the plan",kw:"restart start again fresh reset week 1 plan date behind",steps:["Open Setup.","Tap Make this week Week 1. Everything you have logged stays.","Or set Week 1 starts to any Monday.","Add your race date and tap Line the plan up with my race to finish the taper on race week."]},
+ {id:"safety",tab:"today",title:"Heat and muscle safety",kw:"heat stroke rhabdo rhabdomyolysis hot dizzy chills dark urine muscle pain safety acclimatize",steps:["Drink water with electrolytes before early sessions; you wake up short on fluids.","Ease into heat: about 10–14 days of shorter sessions before a hot race.","Add lunges, burpees and wall balls slowly, about 10% more a week.","Stop for dizziness, chills while hot, or muscle pain that keeps getting worse.","Dark, cola-coloured urine after training needs a doctor the same day.","General guidance, not medical advice."]},
  {id:"missed",tab:"today",title:"I missed a workout",kw:"missed skip skipped behind catch up late busy",steps:["Don’t double up. Just do today’s plan.","If you missed a key session (intervals or race practice), swap it in for an easy day this week.","Consistency over the 12 weeks matters more than any single day."]},
  {id:"tired",tab:"today",title:"I’m sore or tired",kw:"sore tired fatigue exhausted recovery rest legs heavy sleep",steps:["Normal muscle soreness: keep the run easy or swap it for 30 min on the bike.","Very tired: take a rest or mobility day, and sleep 7–9 hours.","Sharp pain, dizziness or chest pain: stop and check with a doctor."]},
  {id:"protein",tab:"today",title:"What should I eat?",kw:"eat food nutrition protein diet meal calories carbs six pack fat loss",steps:["Aim for protein at every meal (about 30–40 g), and vegetables at lunch and dinner.","Keep carbs around your training days, especially before intervals and race practice.","For fat loss, a small, steady calorie deficit works better than crash dieting. General guidance, not medical advice."]},
@@ -1202,7 +1211,7 @@ window.addEventListener("resize",function(){if(tourI>=0)tourShow(tourI);});
 
 function vSetup(){
   var s=state.settings;
-  var h='<section class="card"><h2>Plan</h2><label class="f" style="margin-top:10px">Week 1 starts (Monday)<input type="date" data-set="start" value="'+esc(s.start)+'"></label><label class="f" style="margin-top:10px">Weight unit<select data-set="wunit"><option value="lb"'+(s.wunit!=="kg"?" selected":"")+'>lb</option><option value="kg"'+(s.wunit==="kg"?" selected":"")+'>kg</option></select></label><p class="note">12-week plan: Base (1–4), Build (5–8), Peak (9–11), Taper (12). Weeks 4 and 8 are lighter.</p></section>';
+  var h='<section class="card"><h2>Plan</h2><label class="f" style="margin-top:10px">Week 1 starts (Monday)<input type="date" data-set="start" value="'+esc(s.start)+'"></label><button type="button" class="btn ghost block" style="margin-top:8px" data-act="restartwk">Make this week Week 1</button><label class="f" style="margin-top:10px">Race date (optional)<input type="date" data-set="race" value="'+esc(s.race||"")+'"></label>'+(raceKey()?'<p class="small muted" style="margin:6px 0 0">'+esc(raceCountdown(todayKey())||"Race date has passed")+(weekNum(raceKey())!==12?'. The 12-week plan '+(weekNum(raceKey())>12?"ends before":"runs past")+' your race.':'. Race falls in Week 12.')+'</p>'+(weekNum(raceKey())!==12?'<button type="button" class="btn ghost block" style="margin-top:8px" data-act="fitrace">Line the plan up with my race</button>':""):"")+'<label class="f" style="margin-top:10px">Weight unit<select data-set="wunit"><option value="lb"'+(s.wunit!=="kg"?" selected":"")+'>lb</option><option value="kg"'+(s.wunit==="kg"?" selected":"")+'>kg</option></select></label><p class="note">12-week plan: Base (1–4), Build (5–8), Peak (9–11), Taper (12). Weeks 4 and 8 are lighter. Restarting keeps everything you have logged.</p></section>';
   h+='<section class="card"><h2>From your watch</h2><p class="teach" style="margin:6px 0 8px">Bring runs and rides in from Apple Health, Garmin or any app that exports JSON or CSV. Make the file on your phone, then paste it or pick it here. Nothing is uploaded: the reading happens on this device.</p>'
    +'<div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn ghost" style="min-height:48px;display:inline-flex;align-items:center;cursor:pointer">Pick a file<input class="sr" type="file" accept=".json,.csv,text/csv,application/json,text/plain" id="hifile"></label>'
    +'<button type="button" class="btn ghost" style="min-height:48px" data-act="higuide">How to set up the Shortcut</button></div>'
@@ -1344,6 +1353,8 @@ document.addEventListener("click",function(e){
     case"hiread":hiRead((document.getElementById("hitext")||{}).value);break;
     case"hisave":hiSave();break;
     case"higuide":openHelp="watch";view="guide";render();window.scrollTo(0,0);break;
+    case"restartwk":state.settings.start=mondayOf(todayKey());persist(null);toast("This week is now Week 1");render();break;
+    case"fitrace":if(raceKey()){state.settings.start=addDays(mondayOf(raceKey()),-77);persist(null);toast("Plan lined up: race falls in Week 12");render();}break;
     case"export":bkMark();var txt=JSON.stringify(state);try{navigator.clipboard.writeText(txt).then(function(){toast("Backup copied");},function(){toast("Copy blocked here");});}catch(x){toast("Copy blocked here");}break;
     case"import":try{var obj=JSON.parse(document.getElementById("imp").value);if(!obj||!obj.days)throw 0;state=obj;saveLocal();Object.keys(state.days).forEach(function(k){persist(k);});persist(null);toast("Restored");render();}catch(x){toast("That backup could not be read");}break;
   }
@@ -1352,7 +1363,7 @@ var inT={};
 document.addEventListener("input",function(e){
   var el=e.target,f=el.getAttribute("data-in"),s=el.getAttribute("data-set");
   if(el.id==="mdvol"){state.settings.mdvol=el.value;if(mdAudio)mdAudio.volume=el.value/100;clearTimeout(inT["mdvol"]);inT["mdvol"]=setTimeout(function(){persist(null);},500);return;}
-  if(f){var d=day(sel);if(f==="miles"||f==="min"){d.run[f]=el.value;var pace=document.querySelector('input[aria-label="Pace"]');if(pace&&d.run.mode!=="bike")pace.value=paceStr(+d.run.miles,+d.run.min);}else d[f]=el.value;
+  if(f){var d=day(sel);if(f==="hr"||f==="hrmax"||f==="rpe"){d.run[f]=el.value;}else if(f==="miles"||f==="min"){d.run[f]=el.value;var pace=document.querySelector('input[aria-label="Pace"]');if(pace&&d.run.mode!=="bike")pace.value=paceStr(+d.run.miles,+d.run.min);}else d[f]=el.value;
     clearTimeout(inT[f]);inT[f]=setTimeout(function(){persist(sel);},500);}
   if(s){state.settings[s]=el.value;persist(null);}
   var pv=el.getAttribute("data-pv");
@@ -1368,7 +1379,7 @@ document.addEventListener("change",function(e){
   if(e.target.id==="hifile"){var hf=e.target.files&&e.target.files[0];if(!hf)return;
     if(hf.size>4000000){HI={rows:null,msg:"That file is very large. Export a shorter date range.",bad:true};render();return;}
     var fr=new FileReader();fr.onload=function(){hiRead(String(fr.result||""));};fr.onerror=function(){HI={rows:null,msg:"Could not read that file.",bad:true};render();};fr.readAsText(hf);e.target.value="";return;}
-var t=e.target,s=t.getAttribute("data-set");if(s){state.settings[s]=t.value;persist(null);if(s==="mdkey"){delete state.settings.mdmin;persist(null);}if(s==="mdkey"||s==="mdmin"||s==="mdscript"||s==="mdtrack"){var ys=window.scrollY;render();window.scrollTo(0,ys);}}
+var t=e.target,s=t.getAttribute("data-set");if(s){state.settings[s]=t.value;persist(null);if(s==="mdkey"){delete state.settings.mdmin;persist(null);}if(s==="start"||s==="race"){var yr=window.scrollY;render();window.scrollTo(0,yr);}if(s==="mdkey"||s==="mdmin"||s==="mdscript"||s==="mdtrack"){var ys=window.scrollY;render();window.scrollTo(0,ys);}}
   if(t.id==="mdspeak"){state.settings.mdspeak=t.checked?"1":"0";persist(null);}
   if(t.id==="mdfile"&&t.files&&t.files[0]){var mf=t.files[0];if(mf.size>60*1024*1024){toast("That file is over 60 MB. Pick a smaller one.");}else{toast("Saving music…");idbDo("readwrite",function(st){return st.put(mf,"med-audio");}).then(function(){state.settings.mdaudio=mf.name.slice(0,80);state.settings.mdsrc="file";persist(null);var ym=window.scrollY;render();window.scrollTo(0,ym);toast("Music saved on this device");},function(){toast("Couldn't save that file");});}}
   var pv=t.getAttribute("data-pv");if(pv){var L=lifeCfg(),a=L[bookCat].pv[pv];var clean=[];for(var i=0;i<a.length;i++)if(a[i]&&String(a[i]).trim())clean.push(a[i]);var shown=document.querySelectorAll('[data-pv="'+pv+'"]').length,grew=clean.length>=shown||clean.length!==a.length;L[bookCat].pv[pv]=clean;persist(null);if(grew){var y=window.scrollY;render();window.scrollTo(0,y);}}
